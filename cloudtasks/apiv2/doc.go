@@ -72,6 +72,27 @@
 //	// TODO: Use resp.
 //	_ = resp
 //
+// # Task Views, Deduplication, and Retries
+//
+// [Client.GetTask] and [Client.ListTasks] default ResponseView to
+// [cloudtaskspb.Task_BASIC], which omits payload bodies for both HTTP targets
+// (HttpRequest.Body) and App Engine targets (AppEngineHttpRequest.Body). Set
+// ResponseView to [cloudtaskspb.Task_FULL] to retrieve payload bodies; FULL
+// requires the cloudtasks.tasks.fullView IAM permission and returns
+// codes.PermissionDenied if unauthorized.
+//
+// Setting an explicit Task.Name in [Client.CreateTask] deduplicates enqueues by
+// returning codes.AlreadyExists for active or recently deleted/completed names.
+// Deleted or completed task names remain tombstoned (typically 1 hour and up to
+// 24 hours, or up to 9 days on legacy queue.yaml/queue.xml queues), so
+// rescheduling a deleted task requires a new or server-generated task name.
+//
+// [Client.CreateTask] has no default retry policy in this client (only a
+// default timeout). Retrying transient codes.Unavailable errors on an
+// explicitly named task may observe codes.AlreadyExists if the first attempt
+// succeeded before disconnecting. codes.NotFound and codes.PermissionDenied are
+// permanent errors and are not retried.
+//
 // # Use of Context
 //
 // The ctx passed to NewClient is used for authentication requests and

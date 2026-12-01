@@ -199,7 +199,19 @@ var errReceiveInProgress = errors.New("pubsub: Receive already in progress for t
 //
 // Receive will send an ack deadline extension on message receipt, then
 // automatically extend the ack deadline of all fetched Messages up to the
-// period specified by s.ReceiveSettings.MaxExtension.
+// period specified by s.ReceiveSettings.MaxExtension (60 minutes by default).
+// Returning from f without calling Ack or Nack leaves the message leased until
+// MaxExtension elapses; when processing fails transiently, f must explicitly
+// call Message.Nack (or Message.NackWithResult) to release the lease
+// immediately for prompt redelivery.
+//
+// On subscriptions with exactly-once delivery enabled, Message.Ack is
+// fire-and-forget and discards server acknowledgment responses. Call
+// Message.AckWithResult and await [AckResult.Get](ctx) before treating a
+// message as settled: only [AcknowledgeStatusSuccess] with a nil error confirms
+// settlement, while permanent errors ([AcknowledgeStatusInvalidAckID],
+// [AcknowledgeStatusPermissionDenied], and
+// [AcknowledgeStatusFailedPrecondition]) fail immediately without retrying.
 //
 // Each Subscriber may have only one invocation of Receive active at a time.
 func (s *Subscriber) Receive(ctx context.Context, f func(context.Context, *Message)) error {

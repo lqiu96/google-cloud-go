@@ -234,6 +234,14 @@ You can also sign a URL without creating a client. See the documentation of
 	}
 	fmt.Println(url)
 
+By default, signed URLs use [SigningSchemeV2] unless [SignedURLOptions].Scheme is
+set to [SigningSchemeV4]. V4 signatures enforce a maximum expiration of 7 days
+(604,800 seconds), which is validated locally before signing. When generating a
+signed PUT upload URL, set [SignedURLOptions].ContentType and include any custom
+extension headers (such as x-goog-meta-*) in [SignedURLOptions].Headers so those
+headers are bound into the signed headers; callers sending matching headers will
+otherwise encounter signature mismatch errors.
+
 # Post Policy V4 Signed Request
 
 A type of signed request that allows uploads through HTML forms directly to Cloud Storage with
@@ -261,16 +269,23 @@ be automatically detected by [BucketHandle.SignedURL] and
   - you are logged into [gcloud using application default credentials]
     with [impersonation enabled].
 
-Detecting GoogleAccessID may not be possible if you are authenticated using a
-token source or using [option.WithHTTPClient]. In this case, you can provide a
-service account email for GoogleAccessID and the client will attempt to sign
-the URL or Post Policy using that service account.
+Keyless ambient credentials without a local private key file (such as Compute
+Engine, Cloud Run, or developer CLI user ADC) sign URLs remotely through the IAM
+Credentials signBlob API. Detecting GoogleAccessID is not possible when
+authenticating with user ADC (without impersonation), a token source, or
+[option.WithHTTPClient]. In those cases, set [SignedURLOptions].GoogleAccessID
+to the signing service account email and leave PrivateKey and SignBytes unset so
+[BucketHandle.SignedURL] signs via IAM Credentials signBlob using the client's
+credentials.
 
-To generate the signature, you must have:
+To generate the signature remotely via IAM signBlob, the caller must have:
   - iam.serviceAccounts.signBlob permissions on the GoogleAccessID service
     account, and
   - the [IAM Service Account Credentials API] enabled (unless authenticating
     with a downloaded private key).
+
+IAM signBlob permission errors (HTTP 403 / PERMISSION_DENIED) are permanent and
+are not retried.
 
 # Errors
 

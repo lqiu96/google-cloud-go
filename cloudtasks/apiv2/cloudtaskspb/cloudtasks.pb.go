@@ -726,14 +726,16 @@ type ListTasksRequest struct {
 	// The response_view specifies which subset of the
 	// [Task][google.cloud.tasks.v2.Task] will be returned.
 	//
-	// By default response_view is [BASIC][google.cloud.tasks.v2.Task.View.BASIC];
-	// not all information is retrieved by default because some data, such as
-	// payloads, might be desirable to return only when needed because
-	// of its large size or because of the sensitivity of data that it
-	// contains.
+	// By default response_view is [BASIC][google.cloud.tasks.v2.Task.View.BASIC],
+	// which omits payload bodies for both HTTP targets (HttpRequest.Body) and App
+	// Engine targets (AppEngineHttpRequest.Body); not all information is
+	// retrieved by default because some data, such as payloads, might be
+	// desirable to return only when needed because of its large size or because
+	// of the sensitivity of data that it contains.
 	//
-	// Authorization for [FULL][google.cloud.tasks.v2.Task.View.FULL] requires
-	// `cloudtasks.tasks.fullView` [Google IAM](https://cloud.google.com/iam/)
+	// Set to [FULL][google.cloud.tasks.v2.Task.View.FULL] to retrieve payload
+	// bodies. Authorization for [FULL][google.cloud.tasks.v2.Task.View.FULL]
+	// requires `cloudtasks.tasks.fullView` [Google IAM](https://cloud.google.com/iam/)
 	// permission on the [Task][google.cloud.tasks.v2.Task] resource.
 	ResponseView Task_View `protobuf:"varint,2,opt,name=response_view,json=responseView,proto3,enum=google.cloud.tasks.v2.Task_View" json:"response_view,omitempty"`
 	// Maximum page size.
@@ -889,14 +891,16 @@ type GetTaskRequest struct {
 	// The response_view specifies which subset of the
 	// [Task][google.cloud.tasks.v2.Task] will be returned.
 	//
-	// By default response_view is [BASIC][google.cloud.tasks.v2.Task.View.BASIC];
-	// not all information is retrieved by default because some data, such as
-	// payloads, might be desirable to return only when needed because
-	// of its large size or because of the sensitivity of data that it
-	// contains.
+	// By default response_view is [BASIC][google.cloud.tasks.v2.Task.View.BASIC],
+	// which omits payload bodies for both HTTP targets (HttpRequest.Body) and App
+	// Engine targets (AppEngineHttpRequest.Body); not all information is
+	// retrieved by default because some data, such as payloads, might be
+	// desirable to return only when needed because of its large size or because
+	// of the sensitivity of data that it contains.
 	//
-	// Authorization for [FULL][google.cloud.tasks.v2.Task.View.FULL] requires
-	// `cloudtasks.tasks.fullView` [Google IAM](https://cloud.google.com/iam/)
+	// Set to [FULL][google.cloud.tasks.v2.Task.View.FULL] to retrieve payload
+	// bodies. Authorization for [FULL][google.cloud.tasks.v2.Task.View.FULL]
+	// requires `cloudtasks.tasks.fullView` [Google IAM](https://cloud.google.com/iam/)
 	// permission on the [Task][google.cloud.tasks.v2.Task] resource.
 	ResponseView  Task_View `protobuf:"varint,2,opt,name=response_view,json=responseView,proto3,enum=google.cloud.tasks.v2.Task_View" json:"response_view,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -974,10 +978,13 @@ type CreateTaskRequest struct {
 	// a task's ID is identical to that of an existing task or a task
 	// that was deleted or executed recently then the call will fail
 	// with [ALREADY_EXISTS][google.rpc.Code.ALREADY_EXISTS].
-	// The IDs of deleted tasks are not immediately available for reuse.  It can
-	// take up to 24 hours (or 9 days if the task's queue was created using a
-	// queue.yaml or queue.xml) for the task ID to be released and made available
-	// again.
+	// The IDs of deleted or completed tasks remain tombstoned and are not
+	// immediately available for reuse (typically 1 hour and up to 24 hours, or
+	// 9 days if the task's queue was created using a queue.yaml or queue.xml),
+	// so rescheduling requires a new or server-generated task name. When
+	// retrying a named CreateTask call after a transient UNAVAILABLE error, a
+	// retry may return ALREADY_EXISTS if the earlier attempt succeeded before
+	// disconnecting.
 	//
 	// Because there is an extra lookup cost to identify duplicate task
 	// names, these [CreateTask][google.cloud.tasks.v2.CloudTasks.CreateTask]

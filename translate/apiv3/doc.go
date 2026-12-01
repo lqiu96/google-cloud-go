@@ -67,6 +67,23 @@
 //	// TODO: Use resp.
 //	_ = resp
 //
+// # TranslateText Behavior
+//
+// When [translatepb.TranslateTextRequest].MimeType is omitted, TranslateText
+// treats input as "text/html" and escapes characters such as ', ", <, and & as
+// HTML entities in responses. Set MimeType to "text/plain" for plain text.
+//
+// Requests that set [translatepb.TranslateTextRequest].GlossaryConfig require a
+// regional Parent matching the glossary's location
+// (projects/{project}/locations/{location}, not global) and return
+// glossary-applied output in [translatepb.TranslateTextResponse].GlossaryTranslations
+// rather than Translations.
+//
+// [TranslationClient.TranslateText] has no default retry policy in this client
+// (only a default timeout). Transient codes.Unavailable errors require explicit
+// retry configuration (for example, via gax.WithRetry), while
+// codes.InvalidArgument and codes.PermissionDenied are permanent errors.
+//
 // # Use of Context
 //
 // The ctx passed to NewTranslationClient is used for authentication requests and

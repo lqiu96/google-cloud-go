@@ -90,15 +90,28 @@ The callback is invoked concurrently by multiple goroutines, maximizing
 throughput. To terminate a call to [Subscriber.Receive], cancel its context.
 
 Once client code has processed the [Message], it must call Message.Ack or
-Message.Nack. If Ack is not called, the Message will eventually be redelivered. Ack/Nack
-MUST be called within the [Subscriber.Receive] handler function, and not from a goroutine.
-Otherwise, flow control (e.g. ReceiveSettings.MaxOutstandingMessages) will
-not be respected. Additionally, messages can get orphaned when Receive is canceled,
-resulting in slow redelivery.
+Message.Nack (or Message.AckWithResult / Message.NackWithResult). If neither Ack
+nor Nack is called, the subscriber continues extending the message lease up to
+ReceiveSettings.MaxExtension (default 60 minutes) before the message expires and
+is redelivered. Ack/Nack MUST be called within the [Subscriber.Receive] handler
+function, and not from a goroutine. Otherwise, flow control (e.g.
+ReceiveSettings.MaxOutstandingMessages) will not be respected. Additionally,
+messages can get orphaned when Receive is canceled, resulting in slow redelivery.
 
-If the client cannot or does not want to process the message, it can call Message.Nack
-to speed redelivery. For more information and configuration options, see
-Ack Deadlines below.
+If the client cannot or does not want to process the message (for example, on a
+transient processing failure), it must explicitly call Message.Nack (or
+Message.NackWithResult) to release the lease immediately for prompt redelivery
+rather than letting automatic lease extension hold the message. For more
+information and configuration options, see Ack Deadlines below.
+
+Standard Message.Ack is fire-and-forget and discards server acknowledgment
+responses, so it cannot confirm settlement on subscriptions with exactly-once
+delivery enabled. When exactly-once delivery is enabled, use
+Message.AckWithResult and await [AckResult.Get](ctx), treating a message as
+settled only when Get returns [AcknowledgeStatusSuccess] and a nil error.
+Permanent acknowledgment failures ([AcknowledgeStatusInvalidAckID],
+[AcknowledgeStatusPermissionDenied], and [AcknowledgeStatusFailedPrecondition])
+are not retried and return a non-nil error immediately.
 
 Note: It is possible for a [Message] to be redelivered even if Message.Ack has
 been called unless exactly once delivery is enabled. Applications should be aware
@@ -140,9 +153,11 @@ the ack deadline be extended, the message will become eligible for redelivery.
 
 As a convenience, the pubsub client will automatically extend deadlines until
 either:
-  - Message.Ack or Message.Nack is called, or
+  - Message.Ack, Message.Nack, Message.AckWithResult, or Message.NackWithResult
+    is called, or
   - The "MaxExtension" duration elapses from the time the message is fetched from
-    the server. This defaults to 60m.
+    the server. This defaults to 60m. Failing to call Nack on a processing error
+    leaves the message leased until MaxExtension elapses.
 
 Ack deadlines are extended periodically by the client. The period between extensions,
 as well as the length of the extension, automatically adjusts based on the time it takes the

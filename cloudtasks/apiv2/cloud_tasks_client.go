@@ -597,10 +597,12 @@ func (c *Client) TestIamPermissions(ctx context.Context, req *iampb.TestIamPermi
 
 // ListTasks lists the tasks in a queue.
 //
-// By default, only the BASIC view is
-// retrieved due to performance considerations;
-// response_view
-// controls the subset of information which is returned.
+// By default, req.ResponseView defaults to [cloudtaskspb.Task_BASIC], which
+// omits payload bodies for both HTTP targets (HttpRequest.Body) and App Engine
+// targets (AppEngineHttpRequest.Body). Set req.ResponseView to
+// [cloudtaskspb.Task_FULL] to retrieve payload bodies; FULL requires the
+// cloudtasks.tasks.fullView IAM permission. codes.PermissionDenied is a
+// permanent error and is not retried.
 //
 // The tasks may be returned in any order. The ordering may change at any
 // time.
@@ -610,9 +612,16 @@ func (c *Client) ListTasks(ctx context.Context, req *cloudtaskspb.ListTasksReque
 
 // GetTask gets a task.
 //
+// By default, req.ResponseView defaults to [cloudtaskspb.Task_BASIC], which
+// omits payload bodies for both HTTP targets (HttpRequest.Body) and App Engine
+// targets (AppEngineHttpRequest.Body). Set req.ResponseView to
+// [cloudtaskspb.Task_FULL] to retrieve payload bodies; FULL requires the
+// cloudtasks.tasks.fullView IAM permission.
+//
 // After a task is successfully executed or has exhausted its retry attempts,
-// the task is deleted. A GetTask request for a deleted task returns a
-// NOT_FOUND error.
+// the task is deleted. A GetTask request for a deleted or missing task returns
+// a codes.NotFound error. codes.NotFound and codes.PermissionDenied are
+// permanent errors and are not retried.
 func (c *Client) GetTask(ctx context.Context, req *cloudtaskspb.GetTaskRequest, opts ...gax.CallOption) (*cloudtaskspb.Task, error) {
 	return c.internalClient.GetTask(ctx, req, opts...)
 }
@@ -622,6 +631,18 @@ func (c *Client) GetTask(ctx context.Context, req *cloudtaskspb.GetTaskRequest, 
 // Tasks cannot be updated after creation; there is no UpdateTask command.
 //
 //	The maximum task size is 100KB.
+//
+// Explicitly setting req.Task.Name enables task deduplication: creating a task
+// whose name matches an existing task or a recently deleted/completed task
+// fails with codes.AlreadyExists. Deleted or completed task names remain
+// tombstoned (typically 1 hour and up to 24 hours, or up to 9 days on legacy
+// queue.yaml/queue.xml queues), so rescheduling requires a new task name or
+// leaving req.Task.Name empty for a server-generated name.
+//
+// CreateTask has no default retry policy in this client (only a default
+// timeout). When retrying transient codes.Unavailable errors on an explicitly
+// named task, a retry may observe codes.AlreadyExists if the earlier attempt
+// persisted the task before failing.
 func (c *Client) CreateTask(ctx context.Context, req *cloudtaskspb.CreateTaskRequest, opts ...gax.CallOption) (*cloudtaskspb.Task, error) {
 	return c.internalClient.CreateTask(ctx, req, opts...)
 }
@@ -645,6 +666,12 @@ func (c *Client) BatchCreateTasksOperation(name string) *BatchCreateTasksOperati
 // A task can be deleted if it is scheduled or dispatched. A task
 // cannot be deleted if it has executed successfully or permanently
 // failed.
+//
+// Deleting a named task does not immediately release its task ID for reuse:
+// deleted task names remain tombstoned (typically 1 hour and up to 24 hours, or
+// up to 9 days on legacy queues), during which [Client.CreateTask] with the
+// same name returns codes.AlreadyExists. Rescheduling a task after deletion
+// requires a new or server-generated task name.
 func (c *Client) DeleteTask(ctx context.Context, req *cloudtaskspb.DeleteTaskRequest, opts ...gax.CallOption) error {
 	return c.internalClient.DeleteTask(ctx, req, opts...)
 }

@@ -430,9 +430,10 @@ type TranslateTextRequest struct {
 	// We recommend the total content be less than 30,000 codepoints. The max
 	// length of this field is 1024. Use BatchTranslateText for larger text.
 	Contents []string `protobuf:"bytes,1,rep,name=contents,proto3" json:"contents,omitempty"`
-	// Optional. The format of the source text, for example, "text/html",
-	//
-	//	"text/plain". If left blank, the MIME type defaults to "text/html".
+	// Optional. The format of the source text, for example, "text/html" or
+	// "text/plain". If left blank, the MIME type defaults to "text/html",
+	// which HTML-escapes characters such as ', ", <, and & in translated output.
+	// Set to "text/plain" for plain-text input so punctuation is returned unescaped.
 	MimeType string `protobuf:"bytes,3,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
 	// Optional. The ISO-639 language code of the input text if
 	// known, for example, "en-US" or "sr-Latn". Supported language codes are
@@ -455,7 +456,8 @@ type TranslateTextRequest struct {
 	// `projects/{project-number-or-id}`.
 	//
 	// Non-global location is required for requests using AutoML models or
-	// custom glossaries.
+	// custom glossaries (using `locations/global` or omitting the location fails
+	// with INVALID_ARGUMENT when GlossaryConfig is set).
 	//
 	// Models and glossaries must be within the same region (have same
 	// location-id), otherwise an INVALID_ARGUMENT (400) error is returned.
@@ -480,8 +482,10 @@ type TranslateTextRequest struct {
 	// If not provided, the default Google model (NMT) will be used
 	Model string `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`
 	// Optional. Glossary to be applied. The glossary must be
-	// within the same region (have the same location-id) as the model, otherwise
-	// an INVALID_ARGUMENT (400) error is returned.
+	// within the same regional location (non-global location-id) as Parent and
+	// the model, otherwise an INVALID_ARGUMENT (400) error is returned.
+	// Glossary-applied results are returned in
+	// TranslateTextResponse.GlossaryTranslations rather than Translations.
 	GlossaryConfig *TranslateTextGlossaryConfig `protobuf:"bytes,7,opt,name=glossary_config,json=glossaryConfig,proto3" json:"glossary_config,omitempty"`
 	// Optional. Transliteration to be applied.
 	TransliterationConfig *TransliterationConfig `protobuf:"bytes,13,opt,name=transliteration_config,json=transliterationConfig,proto3" json:"transliteration_config,omitempty"`
@@ -594,11 +598,16 @@ func (x *TranslateTextRequest) GetLabels() map[string]string {
 
 type TranslateTextResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Text translation responses with no glossary applied.
+	// Text translation responses with no glossary applied. Even when
+	// GlossaryConfig is provided in the request, this field contains standard
+	// translations without glossary substitutions.
 	// This field has the same length as
 	// [`contents`][google.cloud.translation.v3.TranslateTextRequest.contents].
 	Translations []*Translation `protobuf:"bytes,1,rep,name=translations,proto3" json:"translations,omitempty"`
-	// Text translation responses if a glossary is provided in the request.
+	// Text translation responses with the requested glossary applied when
+	// GlossaryConfig is provided in the request (empty when no glossary is
+	// requested). Read this field instead of Translations to obtain
+	// glossary-applied output.
 	// This can be the same as
 	// [`translations`][google.cloud.translation.v3.TranslateTextResponse.translations]
 	// if no terms apply. This field has the same length as

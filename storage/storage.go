@@ -368,16 +368,21 @@ func (c *Client) Close() error {
 }
 
 // SigningScheme determines the API version to use when signing URLs.
+// Signing defaults to V2 (SigningSchemeDefault) unless SigningSchemeV4 is
+// requested explicitly.
 type SigningScheme int
 
 const (
-	// SigningSchemeDefault is presently V2 and will change to V4 in the future.
+	// SigningSchemeDefault is presently V2 (SigningSchemeV2) and will change to
+	// V4 in the future. Set SigningSchemeV4 explicitly to generate V4 signatures.
 	SigningSchemeDefault SigningScheme = iota
 
 	// SigningSchemeV2 uses the V2 scheme to sign URLs.
 	SigningSchemeV2
 
-	// SigningSchemeV4 uses the V4 scheme to sign URLs.
+	// SigningSchemeV4 uses the V4 scheme (GOOG4-RSA-SHA256) to sign URLs.
+	// V4 signatures enforce a maximum expiration of 7 days (604,800 seconds),
+	// validated locally before signing.
 	SigningSchemeV4
 )
 
@@ -487,7 +492,13 @@ type SignedURLOptions struct {
 	// GoogleAccessID represents the authorizer of the signed URL generation.
 	// It is typically the Google service account client email address from
 	// the Google Developers Console in the form of "xxx@developer.gserviceaccount.com".
-	// Required.
+	//
+	// Required for the package-level [SignedURL] function. When using
+	// [BucketHandle.SignedURL] with keyless ambient credentials that cannot
+	// auto-detect a service account email (such as developer CLI user ADC),
+	// set GoogleAccessID to the signing service account email and leave
+	// PrivateKey and SignBytes unset to sign remotely via IAM Credentials
+	// signBlob.
 	GoogleAccessID string
 
 	// PrivateKey is the Google service account private key. It is obtainable
@@ -528,18 +539,25 @@ type SignedURLOptions struct {
 
 	// Expires is the expiration time on the signed URL. It must be
 	// a datetime in the future. For SigningSchemeV4, the expiration may be no
-	// more than seven days in the future.
+	// more than seven days (604,800 seconds) in the future; longer lifetimes
+	// are rejected locally before invoking PrivateKey or SignBytes signing.
 	// Required.
 	Expires time.Time
 
 	// ContentType is the content type header the client must provide
-	// to use the generated signed URL.
+	// to use the generated signed URL. For signed PUT uploads, ContentType is
+	// bound into the signature (as "content-type" in V4 X-Goog-SignedHeaders),
+	// so callers sending a Content-Type header must match this value to avoid
+	// signature mismatch errors.
 	// Optional.
 	ContentType string
 
 	// Headers is a list of extension headers the client must provide
 	// in order to use the generated signed URL. Each must be a string of the
 	// form "key:values", with multiple values separated by a semicolon.
+	// Custom extension headers (such as "x-goog-meta-*") are canonicalized and
+	// bound into the signature (X-Goog-SignedHeaders in V4); callers must send
+	// matching header values and avoid sending unsigned x-goog-* headers.
 	// Optional.
 	Headers []string
 
@@ -569,8 +587,9 @@ type SignedURLOptions struct {
 	// Optional.
 	Insecure bool
 
-	// Scheme determines the version of URL signing to use. Default is
-	// SigningSchemeV2.
+	// Scheme determines the version of URL signing to use. The zero value
+	// (SigningSchemeDefault) defaults to SigningSchemeV2; set SigningSchemeV4
+	// explicitly for V4 signatures (7-day maximum expiration).
 	Scheme SigningScheme
 
 	// Hostname sets the host of the signed URL. This field overrides any
@@ -715,8 +734,19 @@ func v4SanitizeHeaders(hdrs []string) []string {
 // access to a restricted resource for a limited time without needing a
 // Google account or signing in. For more information about signed URLs, see
 // https://cloud.google.com/storage/docs/accesscontrol#signed_urls_query_string_authentication
-// If initializing a Storage Client, instead use the Bucket.SignedURL method
-// which uses the Client's credentials to handle authentication.
+//
+// Signing defaults to [SigningSchemeV2] unless opts.Scheme is set to
+// [SigningSchemeV4]. For V4 signatures, opts.Expires must be at most 7 days
+// (604,800 seconds) from now; this limit is validated locally before signing.
+// For signed PUT uploads, set opts.ContentType and any custom extension headers
+// (such as x-goog-meta-*) in opts.Headers so they are included in the signed
+// headers.
+//
+// This package-level function requires opts.GoogleAccessID and exactly one of
+// opts.PrivateKey or opts.SignBytes. If initializing a Storage [Client]
+// (including with keyless ambient credentials that sign via IAM Credentials
+// signBlob), prefer [BucketHandle.SignedURL], which uses the Client's
+// credentials to handle authentication.
 func SignedURL(bucket, object string, opts *SignedURLOptions) (string, error) {
 	now := utcNow()
 	if err := validateOptions(opts, now); err != nil {

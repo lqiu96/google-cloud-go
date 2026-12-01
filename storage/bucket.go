@@ -178,9 +178,26 @@ func (b *BucketHandle) Update(ctx context.Context, uattrs BucketAttrsToUpdate) (
 // For more information about signed URLs, see "[Overview of access control]."
 //
 // This method requires the Method and Expires fields in the specified
-// SignedURLOptions to be non-nil. You may need to set the GoogleAccessID and
-// PrivateKey fields in some cases. Read more on the [automatic detection of credentials]
-// for this method.
+// SignedURLOptions to be non-nil. Signing defaults to [SigningSchemeV2] unless
+// opts.Scheme is set to [SigningSchemeV4], which enforces a maximum expiration
+// of 7 days (604,800 seconds) validated locally before invoking remote signing.
+// For signed PUT upload URLs, set opts.ContentType and any custom extension
+// headers (such as x-goog-meta-*) in opts.Headers so they are bound into the
+// signed headers (X-Goog-SignedHeaders in V4).
+//
+// When opts.PrivateKey and opts.SignBytes are unset and the client has no local
+// private key file (for example, keyless ambient credentials on Compute Engine,
+// Cloud Run, or developer CLI user ADC), SignedURL falls back to remote signing
+// via the IAM Credentials signBlob API using the client's credentials.
+// GoogleAccessID is auto-detected for service account, external account,
+// impersonated service account, and GCE metadata credentials; for user ADC or
+// token-source credentials, set opts.GoogleAccessID to the signing service
+// account email. Read more on the [automatic detection of credentials] for this
+// method.
+//
+// Transient IAM signBlob errors are retried according to the bucket retry
+// policy, whereas permission errors (HTTP 403 / PERMISSION_DENIED) are
+// permanent and fail immediately without retrying.
 //
 // [Overview of access control]: https://cloud.google.com/storage/docs/accesscontrol#signed_urls_query_string_authentication
 // [automatic detection of credentials]: https://pkg.go.dev/cloud.google.com/go/storage#hdr-Credential_requirements_for_signing

@@ -431,6 +431,23 @@ func (c *TranslationClient) Connection() *grpc.ClientConn {
 }
 
 // TranslateText translates input text and returns translated text.
+//
+// When req.MimeType is omitted, the service defaults to "text/html", which
+// escapes characters such as ', ", <, and & as HTML entities in translated
+// output. Set req.MimeType to "text/plain" to preserve unescaped plain text.
+//
+// When req.GlossaryConfig is set, req.Parent must specify the glossary's
+// regional location (projects/{project}/locations/{location}, not
+// locations/global), otherwise the call fails with INVALID_ARGUMENT.
+// Glossary-applied translations are returned in resp.GlossaryTranslations,
+// while resp.Translations contains standard translations without glossary
+// substitutions.
+//
+// TranslateText has no default retry policy in this client (only a default
+// timeout). Transient codes.Unavailable errors require explicit retry settings
+// (for example, passing gax.WithRetry on codes.Unavailable via opts or
+// c.CallOptions.TranslateText), whereas codes.InvalidArgument and
+// codes.PermissionDenied are permanent errors and should not be retried.
 func (c *TranslationClient) TranslateText(ctx context.Context, req *translatepb.TranslateTextRequest, opts ...gax.CallOption) (*translatepb.TranslateTextResponse, error) {
 	return c.internalClient.TranslateText(ctx, req, opts...)
 }
