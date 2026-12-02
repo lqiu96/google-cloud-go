@@ -78,4 +78,29 @@
 // [Testing against Client Libraries]: https://pkg.go.dev/cloud.google.com/go#hdr-Testing
 // [Debugging Client Libraries]: https://pkg.go.dev/cloud.google.com/go#hdr-Debugging
 // [Inspecting errors]: https://pkg.go.dev/cloud.google.com/go#hdr-Inspecting_errors
+/*
+# BigQuery Storage Read API empty sessions, progress heartbeats, and offset resumption
+
+BigQuery Storage Read API sessions may return zero streams in `ReadSession.streams` when the
+target table is empty or a `row_restriction` filter matches no rows. Check that the stream
+list is non-empty before indexing into it and return an empty result when no streams are
+present.
+
+While reading a stream with `ReadRows`, the server may emit empty progress responses
+(`row_count == 0` with no serialized row payload); ignore them and continue reading until the
+stream completes rather than stopping early. If a transient disconnect (`UNAVAILABLE` or
+retryable transport reset) interrupts `ReadRows` mid-stream, resume the same stream from the
+exact count of rows already processed (`offset`) so remaining rows are fetched without
+duplicates. Permanent errors such as `PERMISSION_DENIED` and `NOT_FOUND` are not retryable
+and fail immediately.
+
+- In `cloud.google.com/go/bigquery/storage/apiv1`, `CreateReadSession` returns a `*storagepb.ReadSession`
+  whose `Streams` slice may be empty when no rows match, and `BigQueryReadClient.ReadRows`
+  returns a raw gRPC server stream that does not automatically reconnect on mid-stream
+  `codes.Unavailable` errors.
+- Track cumulative `resp.GetRowCount()` as `offset`, skip empty heartbeat responses where
+  `resp.GetRowCount() == 0`, and re-call `ReadRows` with `Offset: offset` on transient
+  `codes.Unavailable` / `codes.Internal` errors while failing fast on `codes.PermissionDenied`
+  and `codes.NotFound`.
+*/
 package storage // import "cloud.google.com/go/bigquery/storage/apiv1"

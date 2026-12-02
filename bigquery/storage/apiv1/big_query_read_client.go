@@ -116,6 +116,9 @@ type internalBigQueryReadClient interface {
 // BigQuery Read API.
 //
 // The Read API can be used to read data from BigQuery.
+//
+// ReadSession.Streams may be empty when zero rows match, and ReadRows does not automatically resume after mid-stream disconnects.
+// See "BigQuery Storage Read API empty sessions, progress heartbeats, and offset resumption" in the package documentation (doc.go).
 type BigQueryReadClient struct {
 	// The internal transport-dependent client.
 	internalClient internalBigQueryReadClient
@@ -176,6 +179,9 @@ func (c *BigQueryReadClient) Connection() *grpc.ClientConn {
 //
 // Read sessions automatically expire 6 hours after they are created and do
 // not require manual clean-up by the caller.
+//
+// May return a ReadSession with an empty Streams slice for empty tables or filters matching zero rows; PermissionDenied and NotFound are non-retryable.
+// See "BigQuery Storage Read API empty sessions, progress heartbeats, and offset resumption" in the package documentation (doc.go).
 func (c *BigQueryReadClient) CreateReadSession(ctx context.Context, req *storagepb.CreateReadSessionRequest, opts ...gax.CallOption) (*storagepb.ReadSession, error) {
 	return c.internalClient.CreateReadSession(ctx, req, opts...)
 }
@@ -187,6 +193,9 @@ func (c *BigQueryReadClient) CreateReadSession(ctx context.Context, req *storage
 //
 // Each request also returns a set of stream statistics reflecting the current
 // state of the stream.
+//
+// Does not automatically resume on mid-stream UNAVAILABLE disconnects; skip row_count == 0 heartbeats, track cumulative row_count, and re-call ReadRows with the updated Offset.
+// See "BigQuery Storage Read API empty sessions, progress heartbeats, and offset resumption" in the package documentation (doc.go).
 func (c *BigQueryReadClient) ReadRows(ctx context.Context, req *storagepb.ReadRowsRequest, opts ...gax.CallOption) (storagepb.BigQueryRead_ReadRowsClient, error) {
 	return c.internalClient.ReadRows(ctx, req, opts...)
 }
