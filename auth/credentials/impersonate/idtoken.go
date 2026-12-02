@@ -87,6 +87,9 @@ var (
 // with the provided config and using credentials loaded from Application
 // Default Credentials as the base credentials if not provided with the opts.
 // The tokens produced are valid for one hour and are automatically refreshed.
+//
+// Mints audience-scoped OIDC ID tokens via IAM generateIdToken, including when source ADC is authorized_user.
+// See "OIDC ID token acquisition, refresh, and verification" in the package documentation.
 func NewIDTokenCredentials(opts *IDTokenOptions) (*auth.Credentials, error) {
 	if err := opts.validate(); err != nil {
 		return nil, err

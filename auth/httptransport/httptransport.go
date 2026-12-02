@@ -210,6 +210,9 @@ func AddAuthorizationMiddleware(client *http.Client, creds *auth.Credentials) er
 // NewClient returns a [net/http.Client] that can be used to communicate with a
 // Google cloud service, configured with the provided [Options]. It
 // automatically appends Authorization headers to all outgoing requests.
+//
+// Does not automatically retry HTTP 401 responses; callers must refresh or recreate credentials and retry once on 401.
+// See "OIDC ID token acquisition, refresh, and verification" in the package documentation.
 func NewClient(opts *Options) (*http.Client, error) {
 	if err := opts.validate(); err != nil {
 		return nil, err

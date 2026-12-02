@@ -87,6 +87,9 @@ type Payload struct {
 }
 
 // ValidatorOptions provides a way to configure a [Validator].
+//
+// RS256CertsURL expects a JWKS endpoint (default https://www.googleapis.com/oauth2/v3/certs), not X.509 PEM certificates.
+// See "OIDC ID token acquisition, refresh, and verification" in the package documentation.
 type ValidatorOptions struct {
 	// Client used to make requests to the certs URL. Optional.
 	Client *http.Client
@@ -123,6 +126,9 @@ func NewValidator(opts *ValidatorOptions) (*Validator, error) {
 // URL. If audience is not empty the audience claim of the Token is validated.
 // Upon successful validation a parsed token Payload is returned allowing the
 // caller to validate any additional claims.
+//
+// Skips audience verification when audience is empty and does not verify Payload.Issuer; callers must validate Issuer explicitly.
+// See "OIDC ID token acquisition, refresh, and verification" in the package documentation.
 func (v *Validator) Validate(ctx context.Context, idToken string, audience string) (*Payload, error) {
 	return v.validate(ctx, idToken, audience)
 }
@@ -131,6 +137,9 @@ func (v *Validator) Validate(ctx context.Context, idToken string, audience strin
 // URL. If audience is not empty the audience claim of the Token is validated.
 // Upon successful validation a parsed token Payload is returned allowing the
 // caller to validate any additional claims.
+//
+// Skips audience verification when audience is empty and does not verify Payload.Issuer; callers must validate Issuer explicitly.
+// See "OIDC ID token acquisition, refresh, and verification" in the package documentation.
 func Validate(ctx context.Context, idToken string, audience string) (*Payload, error) {
 	return defaultValidator.validate(ctx, idToken, audience)
 }

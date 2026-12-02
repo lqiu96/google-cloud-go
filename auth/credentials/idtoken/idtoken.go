@@ -18,6 +18,17 @@
 //
 // For more information on ID tokens, see
 // https://cloud.google.com/docs/authentication/token-types#id.
+/*
+# OIDC ID token acquisition, refresh, and verification
+
+Google OpenID Connect (OIDC) ID tokens authenticate callers to audience-validated targets such as Cloud Run or IAP. Service accounts and Compute Engine metadata mint tokens for a requested target audience, whereas CLI user credentials (`authorized_user`) cannot mint arbitrary-audience ID tokens directly and require service account impersonation via the IAM Credentials API (`generateIdToken`).
+
+ID token credentials fetch tokens lazily on first refresh or request and cache them until near expiry; when a target service rejects a token with HTTP 401 (`invalid_token`), refresh the credential and retry once. Server-side verification must check the cryptographic signature against Google's matching public certificate endpoint as well as expiration (`exp`), expected `aud`, and a trusted Google issuer (`https://accounts.google.com` or `accounts.google.com`).
+
+- `idtoken.NewCredentials` supports service accounts, Compute Engine metadata (requesting `format=full` by default), and impersonated/external account files, but returns an unsupported-type error for `authorized_user` ADC; use `impersonate.NewIDTokenCredentials` with a target service account for local user ADC.
+- `httptransport.NewClient` caches tokens via `auth.NewCachedTokenProvider` and does not automatically retry HTTP 401 responses; on HTTP 401, rebuild or refresh the ID token credential and retry the request once.
+- `idtoken.Validate` and `Validator.Validate` fetch JWKS from `https://www.googleapis.com/oauth2/v3/certs` by default (not the X.509 `v1/certs` endpoint), skip audience validation when `audience` is empty, and do not verify `Payload.Issuer`, which callers must check explicitly.
+*/
 package idtoken
 
 import (
@@ -181,6 +192,9 @@ func (o *Options) validate() error {
 // impersonate a service account, the returned credentials will yield ID tokens
 // representing that target service account, rather than the external workload
 // principal that initiated the request.
+//
+// Returns an unsupported credentials type error for authorized_user ADC; use impersonate.NewIDTokenCredentials for local user ADC.
+// See "OIDC ID token acquisition, refresh, and verification" in the package documentation.
 func NewCredentials(opts *Options) (*auth.Credentials, error) {
 	if err := opts.validate(); err != nil {
 		return nil, err
