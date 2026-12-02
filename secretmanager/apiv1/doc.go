@@ -92,6 +92,15 @@
 // [Testing against Client Libraries]: https://pkg.go.dev/cloud.google.com/go#hdr-Testing
 // [Debugging Client Libraries]: https://pkg.go.dev/cloud.google.com/go#hdr-Debugging
 // [Inspecting errors]: https://pkg.go.dev/cloud.google.com/go#hdr-Inspecting_errors
+//
+// # Per-call headers, timeouts, and call contexts
+//
+// Per-request dynamic headers (such as tenant correlation headers and response field masks) and per-request timeouts must be attached on a fresh call context or per-call option for each RPC rather than mutating shared client settings or reusing a parent call context across concurrent calls.
+//
+// Client-level header providers are static or evaluated once during client startup, and mutating or merging headers onto a reused call context causes cross-tenant leakage or duplicate header values across requests and retries. Keep transient errors such as UNAVAILABLE retryable within the call's timeout budget with identical single-value headers while failing fast on permanent NOT_FOUND and PERMISSION_DENIED errors.
+//
+// - Attach dynamic headers on a fresh per-request context using `callctx.SetHeaders(ctx, key, val)` rather than mutating a shared parent context; `SetHeaders` appends to existing header slices and panics on odd argument counts.
+// - Apply tighter per-call deadlines with `context.WithTimeout(ctx, d)` because `gax.WithTimeout(d)` is ignored whenever `ctx` already carries a deadline, and keep `gax.WithRetry` enabled for `codes.Unavailable` while failing fast on `codes.NotFound` and `codes.PermissionDenied`.
 package secretmanager // import "cloud.google.com/go/secretmanager/apiv1"
 
 import (

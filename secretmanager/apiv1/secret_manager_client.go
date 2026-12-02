@@ -323,6 +323,9 @@ func (c *Client) GetSecretVersion(ctx context.Context, req *secretmanagerpb.GetS
 //
 // projects/*/secrets/*/versions/latest is an alias to the most recently
 // created SecretVersion.
+//
+// Attach per-call headers on a fresh ctx via callctx.SetHeaders and tighten per-call deadlines with context.WithTimeout.
+// See "Per-call headers, timeouts, and call contexts" in the package documentation (doc.go).
 func (c *Client) AccessSecretVersion(ctx context.Context, req *secretmanagerpb.AccessSecretVersionRequest, opts ...gax.CallOption) (*secretmanagerpb.AccessSecretVersionResponse, error) {
 	return c.internalClient.AccessSecretVersion(ctx, req, opts...)
 }
