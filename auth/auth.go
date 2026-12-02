@@ -104,6 +104,9 @@ type Token struct {
 // IsValid reports that a [Token] is non-nil, has a [Token.Value], and has not
 // expired. A token is considered expired if [Token.Expiry] has passed or will
 // pass in the next 225 seconds.
+//
+// Use IsValid() to reject expired static tokens locally without sending an expired Authorization header.
+// See "Credential scoping, token caching, and refresh lifecycle" in the package documentation.
 func (t *Token) IsValid() bool {
 	return t.isValidWithEarlyExpiry(defaultExpiryDelta)
 }
@@ -281,6 +284,9 @@ func (ctpo *CachedTokenProviderOptions) blockingRefresh() bool {
 // NewCachedTokenProvider wraps a [TokenProvider] to cache the tokens returned
 // by the underlying provider. By default it will refresh tokens asynchronously
 // a few minutes before they expire.
+//
+// Caches tokens returned by custom TokenProvider callbacks until expiry; validate static tokens with Token.IsValid() when no refresh callback exists.
+// See "Credential scoping, token caching, and refresh lifecycle" in the package documentation.
 func NewCachedTokenProvider(tp TokenProvider, opts *CachedTokenProviderOptions) TokenProvider {
 	if ctp, ok := tp.(*cachedTokenProvider); ok {
 		return ctp

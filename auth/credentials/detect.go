@@ -142,6 +142,9 @@ func OnGCE() bool {
 // Note: If the detected credential configuration file contains a
 // `service_account_impersonation_url` field, the returned credentials will
 // yield tokens that are already impersonated to that target service account.
+//
+// Handles both service_account and authorized_user ADC safely with Scopes; reuse the returned *auth.Credentials across requests to cache tokens.
+// See "Credential scoping, token caching, and refresh lifecycle" in the package documentation.
 func DetectDefault(opts *DetectOptions) (*auth.Credentials, error) {
 	if err := opts.validate(); err != nil {
 		return nil, err
@@ -201,6 +204,9 @@ func DetectDefault(opts *DetectOptions) (*auth.Credentials, error) {
 }
 
 // DetectOptions provides configuration for [DetectDefault].
+//
+// Setting UseSelfSignedJWT to true skips the OAuth 2.0 token server and sends self-signed JWTs, which regional endpoints may reject with HTTP 401.
+// See "Credential scoping, token caching, and refresh lifecycle" in the package documentation.
 type DetectOptions struct {
 	// Scopes that credentials tokens should have. Example:
 	// https://www.googleapis.com/auth/cloud-platform. Required if Audience is

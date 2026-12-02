@@ -42,4 +42,15 @@
 // # Workforce Identity Federation
 //
 // For more information on this feature see [cloud.google.com/go/auth/credentials/externalaccount].
+/*
+# Credential scoping, token caching, and refresh lifecycle
+
+OAuth 2.0 scoping behavior varies across Google Cloud credential types: service account keys require explicit OAuth 2.0 scopes (with self-signed JWT access disabled) when targeting regional or Private Service Connect endpoints that reject self-signed JWTs, whereas developer CLI login credentials (`authorized_user`) already carry fixed scopes and must not be forced through service-account-only scoping paths.
+
+Credentials fetch access tokens lazily and cache them until near expiry, so share one credential instance across requests rather than reading uninitialized tokens on startup or recreating credentials per call. When an endpoint returns HTTP 401 (`invalid_token`), force a token refresh and retry once. For externally supplied bearer tokens, attach a refresh callback when available and reject expired static tokens locally without sending an expired `Authorization` header.
+
+- `credentials.DetectDefault(&credentials.DetectOptions{Scopes: ...})` detects and handles both `service_account` and `authorized_user` ADC (whereas `NewCredentialsFromFile` enforces a single declared `CredType`), and defaults `UseSelfSignedJWT` to `false` so service accounts exchange OAuth 2.0 access tokens; reuse the returned `*auth.Credentials` across requests so the built-in token cache is preserved.
+- `httptransport.NewClient` uses `auth.NewCachedTokenProvider` for caching and does not automatically retry HTTP 401 responses; on HTTP 401, force-refresh credentials (for example by recreating ADC credentials or invoking the underlying refresh provider and replacing the cache) and retry once.
+- For external tokens, wrap a custom `auth.TokenProvider` in `auth.NewCachedTokenProvider` to invoke refresh callbacks on expiry, and check `token.IsValid()` on static tokens with no refresh callback so expired tokens return an error locally before sending an HTTP request.
+*/
 package credentials
