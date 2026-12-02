@@ -284,6 +284,9 @@ func (c *Client) createPool(location string, streamFunc streamClientFunc) (*conn
 // Streams must be finalized before commit and cannot be committed multiple
 // times. Once a stream is committed, data in the stream becomes available
 // for read operations.
+//
+// Returns a nil RPC error even when individual streams fail to commit; check resp.GetStreamErrors() and resp.GetCommitTime().
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func (c *Client) BatchCommitWriteStreams(ctx context.Context, req *storagepb.BatchCommitWriteStreamsRequest, opts ...gax.CallOption) (*storagepb.BatchCommitWriteStreamsResponse, error) {
 	return c.rawClient.BatchCommitWriteStreams(ctx, req, opts...)
 }

@@ -69,6 +69,9 @@ func streamTypeToEnum(t StreamType) storagepb.WriteStream_Type {
 }
 
 // ManagedStream is the abstraction over a single write stream.
+//
+// Close() only shuts down local connection state and never finalizes or commits a PendingStream.
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 type ManagedStream struct {
 	// Unique id for the managedstream instance.
 	id string
@@ -179,6 +182,9 @@ func (ms *ManagedStream) FlushRows(ctx context.Context, offset int64, opts ...ga
 //
 // Finalizing does not advance the current offset of a BufferedStream, nor does it commit
 // data in a PendingStream.
+//
+// Must be called on a PendingStream before Client.BatchCommitWriteStreams so the stream can be committed.
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func (ms *ManagedStream) Finalize(ctx context.Context, opts ...gax.CallOption) (int64, error) {
 	// TODO: consider blocking for in-flight appends once we have an appendStream plumbed in.
 	req := &storagepb.FinalizeWriteStreamRequest{
@@ -236,6 +242,9 @@ func (ms *ManagedStream) appendWithRetry(pw *pendingWrite) error {
 }
 
 // Close closes a managed stream.
+//
+// Returns io.EOF on normal local shutdown and does not finalize or commit PendingStream data.
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func (ms *ManagedStream) Close() error {
 
 	ms.mu.Lock()
@@ -290,6 +299,9 @@ func (ms *ManagedStream) buildRequest(data [][]byte) *storagepb.AppendRowsReques
 //
 // The size of a single request must be less than 10 MB in size.
 // Requests larger than this return an error, typically `INVALID_ARGUMENT`.
+//
+// Pass WithOffset for monotonic offsets on PendingStream writes; EnableWriteRetries(true) enables transient retries, and retrying an already-persisted offset returns codes.AlreadyExists (OFFSET_ALREADY_EXISTS).
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func (ms *ManagedStream) AppendRows(ctx context.Context, data [][]byte, opts ...AppendOption) (*AppendResult, error) {
 	// before we do anything, ensure the writer isn't closed.
 	ms.mu.Lock()

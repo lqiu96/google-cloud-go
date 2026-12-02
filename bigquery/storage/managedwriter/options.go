@@ -310,6 +310,9 @@ func WithAppendRowsCallOption(o gax.CallOption) WriterOption {
 // Enabling retries is best suited for cases where users want to achieve at-least-once
 // append semantics.  Use of automatic retries may complicate patterns where the user
 // is designing for exactly-once append semantics.
+//
+// Automatic write retries are disabled by default; enabling retries transient disconnects without retrying PermissionDenied.
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func EnableWriteRetries(enable bool) WriterOption {
 	return func(ms *ManagedStream) {
 		if enable {
@@ -348,6 +351,9 @@ func UpdateDefaultMissingValueInterpretation(def storagepb.AppendRowsRequest_Mis
 }
 
 // WithOffset sets an explicit offset value for this append request.
+//
+// Sets an explicit monotonic row offset so transient retries return OFFSET_ALREADY_EXISTS instead of inserting duplicate rows.
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func WithOffset(offset int64) AppendOption {
 	return func(pw *pendingWrite) {
 		pw.req.Offset = &wrapperspb.Int64Value{

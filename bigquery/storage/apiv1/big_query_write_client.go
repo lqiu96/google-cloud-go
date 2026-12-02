@@ -262,6 +262,9 @@ func (c *BigQueryWriteClient) GetWriteStream(ctx context.Context, req *storagepb
 
 // FinalizeWriteStream finalize a write stream so that no new data can be appended to the
 // stream. Finalize is not supported on the ‘_default’ stream.
+//
+// Finalize a PENDING stream before calling BatchCommitWriteStreams.
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func (c *BigQueryWriteClient) FinalizeWriteStream(ctx context.Context, req *storagepb.FinalizeWriteStreamRequest, opts ...gax.CallOption) (*storagepb.FinalizeWriteStreamResponse, error) {
 	return c.internalClient.FinalizeWriteStream(ctx, req, opts...)
 }
@@ -272,6 +275,9 @@ func (c *BigQueryWriteClient) FinalizeWriteStream(ctx context.Context, req *stor
 // Streams must be finalized before commit and cannot be committed multiple
 // times. Once a stream is committed, data in the stream becomes available
 // for read operations.
+//
+// Inspect resp.GetStreamErrors() and resp.GetCommitTime(); per-stream commit failures return a nil gRPC error.
+// See "BigQuery Storage Write API PENDING streams, offsets, and commit validation" in the package documentation (doc.go).
 func (c *BigQueryWriteClient) BatchCommitWriteStreams(ctx context.Context, req *storagepb.BatchCommitWriteStreamsRequest, opts ...gax.CallOption) (*storagepb.BatchCommitWriteStreamsResponse, error) {
 	return c.internalClient.BatchCommitWriteStreams(ctx, req, opts...)
 }

@@ -278,5 +278,31 @@ The test initializes the ManagedStream it will write to with the derived Descrip
 through each of the JSON rows to be written. For each row, it first dynamically creates an empty Message based on
 the derived MessageDescriptor. Then it loads the JSON row into the Message. Finally it generates protocol buffer
 bytes from the Message. These bytes are then sent to the ManagedStream within an AppendRows request.
+
+# BigQuery Storage Write API PENDING streams, offsets, and commit validation
+
+BigQuery Storage Write API `PENDING` streams buffer appended rows invisibly until the
+stream is finalized and committed. Closing a write stream client releases only local
+connection resources and does not finalize or commit a `PENDING` stream. Call
+`FinalizeWriteStream` before calling `BatchCommitWriteStreams`, and always inspect the
+commit response: `BatchCommitWriteStreams` returns a normal OK status even when per-stream
+commit errors occur, leaving `commit_time` unset and populating `stream_errors`.
+
+Supply explicit monotonic row offsets (`0, len(batch_0), ...`) when appending to user-created
+`PENDING` streams so retried batches cannot produce duplicate rows. When a transient
+disconnect occurs after the server already persisted a batch, retrying that batch at the same
+offset returns `ALREADY_EXISTS` with `StorageError.OFFSET_ALREADY_EXISTS`, indicating those
+rows are already stored and the caller can advance to subsequent batches. Permanent errors
+such as `PERMISSION_DENIED` are not retryable and fail immediately.
+
+- In `cloud.google.com/go/bigquery/storage/managedwriter`, automatic write retries are disabled
+  by default (`EnableWriteRetries(true)` enables transient reconnect/retry on `AppendRows`
+  without retrying `codes.PermissionDenied`). Pass `WithOffset(offset)` for monotonic offsets
+  on `PendingStream` appends; a retried batch already persisted returns `codes.AlreadyExists`
+  with a `*storagepb.StorageError` detail of `StorageError_OFFSET_ALREADY_EXISTS`.
+- `ManagedStream.Close` returns `io.EOF` on clean local shutdown and never finalizes or
+  commits a `PendingStream`. Call `ManagedStream.Finalize` before
+  `Client.BatchCommitWriteStreams`, and treat non-empty `resp.GetStreamErrors()` or a nil
+  `resp.GetCommitTime()` as a commit failure.
 */
 package managedwriter
