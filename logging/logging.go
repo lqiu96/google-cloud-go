@@ -323,6 +323,9 @@ func (r *loggerRetryer) Retry(err error) (pause time.Duration, shouldRetry bool)
 // include the following characters: upper and lower case alphanumeric
 // characters: [A-Za-z0-9]; and punctuation characters: forward-slash,
 // underscore, hyphen, and period.
+//
+// Returns a Logger whose Log method buffers entries asynchronously until Flush or Client.Close, while LogSync sends immediately and returns RPC errors.
+// See "Asynchronous buffering, flushing on exit, and synchronous writes" in the package documentation (doc.go).
 func (c *Client) Logger(logID string, opts ...LoggerOption) *Logger {
 	l := &Logger{
 		client:                 c,
@@ -391,6 +394,9 @@ func (w templateEntryWriter) Write(p []byte) (n int, err error) {
 }
 
 // Close waits for all opened loggers to be flushed and closes the client.
+//
+// Flushes all Loggers created from this Client and closes the underlying connection.
+// See "Asynchronous buffering, flushing on exit, and synchronous writes" in the package documentation (doc.go).
 func (c *Client) Close() error {
 	if c.closed {
 		return nil
@@ -705,6 +711,9 @@ func jsonValueToStructValue(v interface{}) *structpb.Value {
 // LogSync logs the Entry synchronously without any buffering. Because LogSync is slow
 // and will block, it is intended primarily for debugging or critical errors.
 // Prefer Log for most uses.
+//
+// Sends the entry synchronously without buffering and returns any WriteLogEntries RPC error (such as PermissionDenied) immediately to the caller.
+// See "Asynchronous buffering, flushing on exit, and synchronous writes" in the package documentation (doc.go).
 func (l *Logger) LogSync(ctx context.Context, e Entry) error {
 	ent, err := toLogEntryInternal(e, l, l.client.parent, 1)
 	if err != nil {
@@ -731,6 +740,9 @@ func (l *Logger) LogSync(ctx context.Context, e Entry) error {
 }
 
 // Log buffers the Entry for output to the logging service. It never blocks.
+//
+// Buffers entries asynchronously (default DelayThreshold 1s) without returning RPC errors; call Logger.Flush or Client.Close before exit, or use Logger.LogSync for immediate delivery and error propagation.
+// See "Asynchronous buffering, flushing on exit, and synchronous writes" in the package documentation (doc.go).
 func (l *Logger) Log(e Entry) {
 	l.logInternal(e, 1)
 }
@@ -765,6 +777,9 @@ func (l *Logger) logInternal(e Entry, skipLevels int) {
 // creation of the client if this is the first call, then Flush returns a non-nil
 // error with summary information about the errors. This information is unlikely to
 // be actionable. For more accurate error reporting, set Client.OnError.
+//
+// Blocks until all currently buffered entries on this Logger have been sent; call before process exit so asynchronous entries are not dropped.
+// See "Asynchronous buffering, flushing on exit, and synchronous writes" in the package documentation (doc.go).
 func (l *Logger) Flush() error {
 	l.bundler.Flush()
 	return l.client.extractErrorInfo()

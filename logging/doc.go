@@ -175,5 +175,24 @@ extracted values.
 [X-Cloud-Trace-Context]: https://cloud.google.com/trace/docs/trace-context#legacy-http-header
 
 [OpenTelemetry span context]: https://pkg.go.dev/go.opentelemetry.io/otel/trace#SpanContext
+
+# Asynchronous buffering, flushing on exit, and synchronous writes
+
+Cloud Logging client libraries buffer asynchronous log writes in memory and dispatch them
+in background batches. Unflushed entries are lost when a short-lived process exits unless
+the logger, handler, or client is flushed or closed before shutdown.
+
+Asynchronous writes return before the `WriteLogEntries` RPC completes and report delivery
+failures asynchronously rather than returning them to the caller. Use the synchronous write
+path for entries that must reach the backend before the call returns and must surface
+non-retryable RPC errors such as `PERMISSION_DENIED` immediately without retry.
+
+- In `cloud.google.com/go/logging`, `Logger.Log` buffers entries asynchronously (default
+  `DefaultDelayThreshold` is 1 second) and delivers RPC errors to `Client.OnError` rather
+  than returning them; call `Logger.Flush()` or `Client.Close()` before exit so buffered
+  entries are sent.
+- `Logger.LogSync(ctx, entry)` writes synchronously without buffering and returns any
+  `WriteLogEntries` RPC error directly to the caller without retrying permanent errors such
+  as `PermissionDenied`.
 */
 package logging // import "cloud.google.com/go/logging"
