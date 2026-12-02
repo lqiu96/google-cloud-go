@@ -23,6 +23,27 @@
 // See https://cloud.google.com/logging/docs/api/v2/ for an introduction to the API.
 //
 // Note: This package is in beta.  Some backwards-incompatible changes may occur.
+/*
+# Log entry query filters, ordering, and pagination
+
+Cloud Logging client libraries restrict log entry list queries to the past 24 hours by
+default whenever the filter string does not already contain the substring `timestamp`
+(case-insensitive). Include an explicit `timestamp` predicate in the filter when querying
+historical entries older than 24 hours or when passing a manual page token across requests.
+
+Log entry list queries return results in ascending timestamp order by default and paginate
+across `next_page_token` (including possible empty intermediate pages while a token is
+present). Request descending order (`timestamp desc`) explicitly when newest entries are
+needed first, and consume every page until pagination finishes. Non-retryable RPC status
+codes such as `PERMISSION_DENIED` fail immediately without retry.
+
+- In `cloud.google.com/go/logging/logadmin`, `Client.Entries` applies a default rolling
+  24-hour `timestamp >= ...` filter whenever `Filter` omits `"timestamp"` (case-insensitive)
+  and orders ascending by default unless `logadmin.NewestFirst()` is passed.
+- Calling `EntryIterator.Next()` until `iterator.Done` (or looping `iterator.NewPager` while
+  `nextToken != ""`) traverses all pages; `PageSize` controls per-RPC batch size rather than
+  total entries returned.
+*/
 package logadmin // import "cloud.google.com/go/logging/logadmin"
 
 import (
@@ -208,6 +229,9 @@ func (rn resourceNames) set(r *logpb.ListLogEntriesRequest) {
 //
 // Timestamps in the filter string must be written in RFC 3339 format. By default,
 // timestamp filters for the past 24 hours.
+//
+// When the filter string omits "timestamp" (case-insensitive), Client.Entries automatically appends a 24-hour timestamp cutoff.
+// See "Log entry query filters, ordering, and pagination" in the logadmin package documentation.
 func Filter(f string) EntriesOption { return filter(f) }
 
 type filter string
@@ -216,6 +240,9 @@ func (f filter) set(r *logpb.ListLogEntriesRequest) { r.Filter = string(f) }
 
 // NewestFirst causes log entries to be listed from most recent (newest) to
 // least recent (oldest). By default, they are listed from oldest to newest.
+//
+// Sets OrderBy to "timestamp desc" so log entries are returned from newest to oldest instead of the default ascending order.
+// See "Log entry query filters, ordering, and pagination" in the logadmin package documentation.
 func NewestFirst() EntriesOption { return newestFirst{} }
 
 type newestFirst struct{}
@@ -223,6 +250,9 @@ type newestFirst struct{}
 func (newestFirst) set(r *logpb.ListLogEntriesRequest) { r.OrderBy = "timestamp desc" }
 
 // PageSize provide a way to override number of results to return from each request.
+//
+// Sets the maximum number of entries per RPC page; iterate with EntryIterator.Next until iterator.Done or loop NewPager until the next page token is empty to read all pages.
+// See "Log entry query filters, ordering, and pagination" in the logadmin package documentation.
 func PageSize(p int32) EntriesOption { return pageSize(p) }
 
 type pageSize int32
@@ -232,6 +262,9 @@ func (p pageSize) set(r *logpb.ListLogEntriesRequest) { r.PageSize = int32(p) }
 // Entries returns an EntryIterator for iterating over log entries. By default,
 // the log entries will be restricted to those from the project passed to
 // NewClient. This may be overridden by passing a ProjectIDs option. Requires ReadScope or AdminScope.
+//
+// Applies a rolling 24-hour timestamp filter unless Filter contains "timestamp" (case-insensitive), defaults to ascending order unless NewestFirst() is passed, and returns an iterator over all pages.
+// See "Log entry query filters, ordering, and pagination" in the logadmin package documentation.
 func (c *Client) Entries(ctx context.Context, opts ...EntriesOption) *EntryIterator {
 	it := &EntryIterator{
 		it: c.lClient.ListLogEntries(ctx, listLogEntriesRequest(c.parent, opts)),
@@ -283,6 +316,9 @@ func (it *EntryIterator) PageInfo() *iterator.PageInfo { return it.pageInfo }
 // Next returns the next result. Its second return value is iterator.Done
 // (https://godoc.org/google.golang.org/api/iterator) if there are no more
 // results. Once Next returns Done, all subsequent calls will return Done.
+//
+// Automatically fetches subsequent pages until iterator.Done; unlike a single Pager.NextPage call, it traverses the full result set.
+// See "Log entry query filters, ordering, and pagination" in the logadmin package documentation.
 func (it *EntryIterator) Next() (*logging.Entry, error) {
 	if err := it.nextFunc(); err != nil {
 		return nil, err
