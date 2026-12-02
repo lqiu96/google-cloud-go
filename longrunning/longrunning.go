@@ -41,6 +41,8 @@ import (
 var ErrNoMetadata = errors.New("operation contains no metadata")
 
 // Operation represents the result of an API call that may not be ready yet.
+//
+// See "Long-running operation resumption and cancellation" in the package documentation (doc.go).
 type Operation struct {
 	c     operationsClient
 	proto *pb.Operation
@@ -93,6 +95,9 @@ func (op *Operation) Metadata(meta protoadapt.MessageV1) error {
 // If Poll succeeds and the operation has completed successfully,
 // op.Done will return true; if resp != nil, the response of the operation
 // is stored in resp.
+//
+// Checks the current remote operation state once without cancelling remote work when the context expires.
+// See "Long-running operation resumption and cancellation" in the package documentation (doc.go).
 func (op *Operation) Poll(ctx context.Context, resp protoadapt.MessageV1, opts ...gax.CallOption) error {
 	if !op.Done() {
 		p, err := op.c.GetOperation(ctx, &pb.GetOperationRequest{Name: op.Name()}, opts...)
@@ -124,6 +129,9 @@ func (op *Operation) Poll(ctx context.Context, resp protoadapt.MessageV1, opts .
 const DefaultWaitInterval = 60 * time.Second
 
 // Wait is equivalent to WaitWithInterval using DefaultWaitInterval.
+//
+// Context timeout or cancellation stops local polling only without cancelling the remote operation.
+// See "Long-running operation resumption and cancellation" in the package documentation (doc.go).
 func (op *Operation) Wait(ctx context.Context, resp protoadapt.MessageV1, opts ...gax.CallOption) error {
 	return op.WaitWithInterval(ctx, resp, DefaultWaitInterval, opts...)
 }
@@ -170,6 +178,9 @@ func (op *Operation) wait(ctx context.Context, resp protoadapt.MessageV1, bo *ga
 // operation completed despite cancellation. On successful cancellation,
 // the operation is not deleted; instead, op.Poll returns an error
 // with code Canceled.
+//
+// Sends CancelOperation using the provided context; pass a fresh non-expired context after a polling timeout.
+// See "Long-running operation resumption and cancellation" in the package documentation (doc.go).
 func (op *Operation) Cancel(ctx context.Context, opts ...gax.CallOption) error {
 	return op.c.CancelOperation(ctx, &pb.CancelOperationRequest{Name: op.Name()}, opts...)
 }

@@ -860,6 +860,9 @@ func (c *Client) BatchRecognize(ctx context.Context, req *speechpb.BatchRecogniz
 
 // BatchRecognizeOperation returns a new BatchRecognizeOperation from a given name.
 // The name must be that of a previously created BatchRecognizeOperation, possibly from a different process.
+//
+// Resumes tracking an existing operation by resource name across restarts without starting a duplicate job.
+// See "Long-running operation resumption and cancellation" in the package documentation (doc.go).
 func (c *Client) BatchRecognizeOperation(name string) *BatchRecognizeOperation {
 	return c.internalClient.BatchRecognizeOperation(name)
 }
@@ -995,6 +998,9 @@ func (c *Client) ListLocations(ctx context.Context, req *locationpb.ListLocation
 }
 
 // CancelOperation is a utility method from google.longrunning.Operations.
+//
+// Sends a remote CancelOperation request; use a non-expired context and do not retry FailedPrecondition or Unimplemented errors.
+// See "Long-running operation resumption and cancellation" in the package documentation (doc.go).
 func (c *Client) CancelOperation(ctx context.Context, req *longrunningpb.CancelOperationRequest, opts ...gax.CallOption) error {
 	return c.internalClient.CancelOperation(ctx, req, opts...)
 }

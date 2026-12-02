@@ -29,6 +29,9 @@ import (
 )
 
 // BatchRecognizeOperation manages a long-running operation from BatchRecognize.
+//
+// BatchRecognizeOperation does not expose a Cancel method; use Client.CancelOperation with a fresh context to stop remote work.
+// See "Long-running operation resumption and cancellation" in the package documentation (doc.go).
 type BatchRecognizeOperation struct {
 	lro      *longrunning.Operation
 	pollPath string

@@ -96,6 +96,15 @@
 // [Testing against Client Libraries]: https://pkg.go.dev/cloud.google.com/go#hdr-Testing
 // [Debugging Client Libraries]: https://pkg.go.dev/cloud.google.com/go#hdr-Debugging
 // [Inspecting errors]: https://pkg.go.dev/cloud.google.com/go#hdr-Inspecting_errors
+//
+// # Long-running operation resumption and cancellation
+//
+// Long-running operations return an operation resource name immediately from the initial RPC while work continues asynchronously on Google Cloud. A worker can persist that operation name and resume progress polling in a new process or client instance without starting a duplicate operation.
+//
+// Client-side wait timeouts and local future or context cancellations stop local waiting or polling only; the remote operation continues executing and billing on Google Cloud. Stopping remote work requires an explicit CancelOperation RPC, and FAILED_PRECONDITION (already completed) or UNIMPLEMENTED (cancellation unsupported) responses are terminal errors that must not be retried.
+//
+// - Recreate a typed operation handle across restarts with `Client.BatchRecognizeOperation(name)` and check progress with `Poll(ctx)` or `Wait(ctx)` rather than re-submitting `BatchRecognize`.
+// - Cancelling or timing out the `context.Context` passed to `Wait(ctx)` or `Poll(ctx)` stops local waiting only; send server cancellation via `Client.CancelOperation(freshCtx, &longrunningpb.CancelOperationRequest{Name: name})` using a fresh non-expired context, and treat `codes.FailedPrecondition` or `codes.Unimplemented` as terminal non-retryable responses.
 package speech // import "cloud.google.com/go/speech/apiv2"
 
 import (
